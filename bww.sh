@@ -2,25 +2,29 @@
 
 set -uf -o pipefail
 
-readonly BW=$(which bw)
-readonly BW_SESSION_FILE=$HOME/.bw-session
+readonly BW=$(which -a bw | grep -v "$0" | head -1)
+readonly BW_KEY_NAME=bw-session
 
 if ! which "$BW" > /dev/null; then
     echo "$BW binary not found" >&2
     exit 1
 fi
 
+function key_id {
+    keyctl list @u | grep "user: bw-session$" | cut -d ':' -f 1
+}
+
 function store_key {
-    touch $BW_SESSION_FILE
-    chmod 600 $BW_SESSION_FILE
-    local KEY_ID=$(echo "$1" | keyctl padd user bw-session @u)
+    local KEY_ID=$(echo "$1" | keyctl padd user "$BW_KEY_NAME" @u)
     keyctl timeout $KEY_ID 36000
-    echo $KEY_ID > $BW_SESSION_FILE
 }
 
 function load_key {
-    local KEY_ID=$(cat $BW_SESSION_FILE)
-    keyctl pipe $KEY_ID
+    local KEY_ID=$(key_id)
+    if [[ -z "$KEY_ID" ]]; then
+        return
+    fi
+    keyctl pipe "$KEY_ID"
 }
 
 function unlock {
@@ -32,17 +36,9 @@ function unlock {
     store_key "$BW_SESSION"
 }
 
-function unlock_check {
-    export BW_SESSION=$(load_key)
-    if ! $("$BW" unlock --check &> /dev/null); then
-        unlock
-    fi
-}
-
-if [[ $# > 0 ]] && [[ "$1" == "unlock" ]]; then
+if [[ $# == 1 ]] && [[ "$1" == "unlock" ]]; then
     unlock
 else
-    unlock_check
     export BW_SESSION=$(load_key)
     "$BW" "$@"
 fi
