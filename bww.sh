@@ -3,42 +3,62 @@
 set -uf -o pipefail
 
 readonly BW=$(which -a bw | grep -v "$0" | head -1)
-readonly BW_KEY_NAME=bw-session
+readonly BW_KEY_NAME="bw-session"
+readonly SESSION_TIMEOUT=36000 # 10 hours
 
-if ! which "$BW" > /dev/null; then
-    echo "$BW binary not found" >&2
+if [[ -z "$BW" ]]; then
+    echo "Error: 'bw' binary not found in PATH." >&2
     exit 1
 fi
 
-function key_id {
-    keyctl list @u | grep "user: bw-session$" | cut -d ':' -f 1
+# Function to find the existing key ID in the user keyring
+get_key_id() {
+    keyctl request user "$BW_KEY_NAME" @u 2>/dev/null
 }
 
-function store_key {
-    local KEY_ID=$(echo "$1" | keyctl padd user "$BW_KEY_NAME" @u)
-    keyctl timeout $KEY_ID 36000
+# Function to store the session key
+store_key() {
+    local session_raw="$1"
+    # padd reads from stdin and returns the key id
+    local key_id
+    key_id=$(echo -n "$session_raw" | keyctl padd user "$BW_KEY_NAME" @u)
+    keyctl timeout "$key_id" "$SESSION_TIMEOUT"
 }
 
-function load_key {
-    local KEY_ID=$(key_id)
-    if [[ -z "$KEY_ID" ]]; then
-        return
+# Function to retrieve the session key
+load_key() {
+    local key_id
+    key_id=$(get_key_id)
+    if [[ -n "$key_id" ]]; then
+        keyctl pipe "$key_id"
     fi
-    keyctl pipe "$KEY_ID"
 }
 
-function unlock {
-    local BW_SESSION=$("$BW" unlock --raw)
-    local BW_STATUS=$?
-    if [[ $BW_STATUS != 0 ]]; then
-        exit $BW_STATUS
+# Function to perform the unlock and store the result
+unlock_bw() {
+    local session
+    if session=$("$BW" unlock --raw); then
+        store_key "$session"
+        echo "Session stored in keyring for ${SESSION_TIMEOUT}s." >&2
+    else
+        echo "Unlock failed." >&2
+        exit 1
     fi
-    store_key "$BW_SESSION"
 }
 
-if [[ $# == 1 ]] && [[ "$1" == "unlock" ]]; then
-    unlock
+# --- Main Logic ---
+
+if [[ "${1:-}" == "unlock" ]]; then
+    unlock_bw
 else
-    export BW_SESSION=$(load_key)
-    "$BW" "$@"
+    # Try to load session; if empty, BW_SESSION will just be unset/empty
+    BW_SESSION=$(load_key)
+    
+    # If no session found and not a status check, remind the user
+    if [[ -z "$BW_SESSION" ]] && [[ "${1:-}" != "login" && "${1:-}" != "status" ]]; then
+        echo "No active session. Run '$0 unlock' first." >&2
+    fi
+
+    export BW_SESSION
+    exec "$BW" "$@"
 fi
