@@ -48,7 +48,7 @@ unlock_bw() {
 
 # --- Main Logic ---
 
-if [[ "${1:-}" == "unlock" ]]; then
+if [[ $# == 1 ]] && [[ "${1:-}" == "unlock" ]]; then
     unlock_bw
 else
     # Try to load session; if empty, BW_SESSION will just be unset/empty
