@@ -5,6 +5,7 @@ set -uf -o pipefail
 readonly BW=$(which -a bw | grep -v "$0" | head -1)
 readonly BW_KEY_NAME="bw-session"
 readonly SESSION_TIMEOUT=36000 # 10 hours
+readonly POSTUNLOCK_DIR="$HOME/.config/bww/postunlock.d"
 
 if [[ -z "$BW" ]]; then
     echo "Error: 'bw' binary not found in PATH." >&2
@@ -40,6 +41,17 @@ unlock_bw() {
     if session=$("$BW" unlock --raw); then
         store_key "$session"
         echo "Session stored in keyring for ${SESSION_TIMEOUT}s." >&2
+
+        # Execute any post-unlock scripts/binaries in postunlock.d if it exists
+        if [[ -d "$POSTUNLOCK_DIR" ]]; then
+            while IFS= read -r script; do
+                [[ -n "$script" && -x "$script" ]] && {
+                    echo "Executing: $script" >&2
+                    export BW_SESSION="$session"
+                    "$script" || true
+                }
+            done < <(ls -1 "$POSTUNLOCK_DIR" 2>/dev/null)
+        fi
     else
         echo "Unlock failed." >&2
         exit 1
