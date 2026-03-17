@@ -50,3 +50,43 @@ sudo cp bww.sh ~/.local/bin/bw
 - Discovers the real `bw` binary location (skipping itself to avoid recursion)
 - In `unlock` mode: prompts for password and caches token in kernel keyring
 - In `execution` mode: retrieves token from keyring, exports `BW_SESSION`, and executes the real `bw` command
+
+---
+
+## Post-Unlock Hooks
+
+You can run custom scripts immediately after unlocking the Bitwarden vault. This is useful for:
+- Synchronizing vault state with other services
+- Pre-fetching specific items
+- Logging or auditing unlock events
+
+### How it works
+
+After a successful unlock, `bww.sh` will:
+1. Check if the directory `$HOME/.config/bww/postunlock.d` exists
+2. If it exists, run all executable scripts found in that directory
+3. Each script runs with `BW_SESSION` already set in the environment
+4. Scripts are executed in alphabetical order (using `ls`)
+
+### Creating a hook script
+
+Example: Synchronize with a password database after unlock:
+
+```bash
+chmod +x "$HOME/.config/bww/postunlock.d/sync-database.sh"
+
+cat > "$HOME/.config/bww/postunlock.d/sync-database.sh" 2>/dev/null << 'EOFSCRIPT'
+#!/usr/bin/env bash
+
+sync_pass "$BW_SESSION"  # Run your sync utility
+
+echo "Vault synchronized!" >&2
+EOFSCRIPT
+```
+
+### Best practices
+
+- Keep hook scripts **fast**. They run after every unlock, so avoid slow operations like web requests.
+- Scripts are **not atomic**. If a script fails, the session is still cached (errors are ignored).
+- Avoid **network calls** unless absolutely necessary, as they add latency to your unlock workflow.
+- Hook scripts run in the **current shell**, so variables set by previous hooks persist.
