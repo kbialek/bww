@@ -36,3 +36,17 @@ To use this wrapper, ensure your system has the following:
 Run this once to authenticate and store your session in the keyring:
 ```bash
 ./bww.sh unlock
+```
+
+### 2. PATH Integration
+
+You can optionally replace your system `bw` binary with `bww.sh` by copying it to a location in your `PATH`:
+
+```bash
+sudo cp bww.sh ~/.local/bin/bw
+```
+
+**Behavior**: Even when invoked as `bw`, the script delegates all commands to the actual `bw` binary. It:
+- Discovers the real `bw` binary location (skipping itself to avoid recursion)
+- In `unlock` mode: prompts for password and caches token in kernel keyring
+- In `execution` mode: retrieves token from keyring, exports `BW_SESSION`, and executes the real `bw` command
