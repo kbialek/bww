@@ -62,6 +62,8 @@ unlock_bw() {
 
 if [[ $# == 1 ]] && [[ "${1:-}" == "unlock" ]]; then
     unlock_bw
+elif [[ $# == 1 ]] && [[ "${1:-}" == "session" ]]; then
+    load_key
 else
     # Try to load session; if empty, BW_SESSION will just be unset/empty
     BW_SESSION=$(load_key)
