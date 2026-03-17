@@ -63,7 +63,12 @@ unlock_bw() {
 if [[ $# == 1 ]] && [[ "${1:-}" == "unlock" ]]; then
     unlock_bw
 elif [[ $# == 1 ]] && [[ "${1:-}" == "session" ]]; then
-    load_key
+    export BW_SESSION=$(load_key)
+    if ("$BW" unlock --check &> /dev/null); then
+        echo "$BW_SESSION"
+    else
+        exit 1
+    fi
 else
     # Try to load session; if empty, BW_SESSION will just be unset/empty
     BW_SESSION=$(load_key)
