@@ -38,6 +38,7 @@ load_key() {
 # Function to perform the unlock and store the result
 unlock_bw() {
     local session
+    local script_path
     if session=$("$BW" unlock --raw); then
         store_key "$session"
         echo "Session stored in keyring for ${SESSION_TIMEOUT}s." >&2
@@ -45,10 +46,11 @@ unlock_bw() {
         # Execute any post-unlock scripts/binaries in postunlock.d if it exists
         if [[ -d "$POSTUNLOCK_DIR" ]]; then
             while IFS= read -r script; do
-                [[ -n "$script" && -x "$script" ]] && {
-                    echo "Executing: $script" >&2
+		script_path="$POSTUNLOCK_DIR/$script"
+                [[ -n "$script_path" && -x "$script_path" ]] && {
+                    echo "Executing: $script_path" >&2
                     export BW_SESSION="$session"
-                    "$script" || true
+                    "$script_path" || true
                 }
             done < <(ls -1 "$POSTUNLOCK_DIR" 2>/dev/null)
         fi
