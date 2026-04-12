@@ -71,6 +71,8 @@ elif [[ $# == 1 ]] && [[ "${1:-}" == "session" ]]; then
     else
         exit 1
     fi
+elif [[ "${1:-}" == "config" ]]; then
+    exec "$BW" "$@"
 else
     # Try to load session; if empty, BW_SESSION will just be unset/empty
     BW_SESSION=$(load_key)
